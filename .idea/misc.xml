@@ -1,6 +1,19 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <project version="4">
-  <component name="ProjectRootManager" version="2" languageLevel="JDK_17" project-jdk-name="ms-17" project-jdk-type="JavaSDK">
+  <component name="ExternalStorageConfigurationManager" enabled="true" />
+  <component name="FrameworkDetectionExcludesConfiguration">
+    <file type="web" url="file://$PROJECT_DIR$/Tema 2/Teoria" />
+  </component>
+  <component name="MavenProjectsManager">
+    <option name="originalFiles">
+      <list>
+        <option value="$PROJECT_DIR$/Tema 1/Modelo de examen/Examen_RA1_Proyecto_Alumno_B/pom.xml" />
+        <option value="$PROJECT_DIR$/Tema 1/Modelo de examen/Examen_RA1_Solucion_Modelo_B/pom.xml" />
+        <option value="$PROJECT_DIR$/Tema 1/Examen_RA1_Solucion_Profesor/Examen_RA1_Solucion_Profesor/pom.xml" />
+      </list>
+    </option>
+  </component>
+  <component name="ProjectRootManager" version="2" languageLevel="JDK_21" project-jdk-name="21" project-jdk-type="JavaSDK">
     <output url="file://$PROJECT_DIR$/out" />
   </component>
 </project>

@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project version="4">
+  <component name="GradleMigrationSettings" migrationVersion="1" />
+  <component name="GradleSettings">
+    <option name="linkedExternalProjectsSettings">
+      <GradleProjectSettings>
+        <option name="externalProjectPath" value="$PROJECT_DIR$/Ficheros binarios con Java" />
+        <option name="modules">
+          <set>
+            <option value="$PROJECT_DIR$/Ficheros binarios con Java" />
+            <option value="$PROJECT_DIR$/Ficheros binarios con Java/ficherosBinarios/01_Bytes" />
+            <option value="$PROJECT_DIR$/Ficheros binarios con Java/ficherosBinarios/02_InterpretarBytes" />
+            <option value="$PROJECT_DIR$/Ficheros binarios con Java/ficherosBinarios/03_Escribir" />
+            <option value="$PROJECT_DIR$/Ficheros binarios con Java/ficherosBinarios/04_Leer" />
+            <option value="$PROJECT_DIR$/Ficheros binarios con Java/ficherosBinarios/05_TextoYBytes" />
+            <option value="$PROJECT_DIR$/Ficheros binarios con Java/ficherosBinarios/06_EscribirEstructurado" />
+            <option value="$PROJECT_DIR$/Ficheros binarios con Java/ficherosBinarios/07_LeerEstructurado" />
+            <option value="$PROJECT_DIR$/Ficheros binarios con Java/ficherosBinarios/08_ModificarBMP" />
+          </set>
+        </option>
+      </GradleProjectSettings>
+      <GradleProjectSettings>
+        <option name="externalProjectPath" value="$PROJECT_DIR$/Tema 2/Teoria" />
+        <option name="modules">
+          <set>
+            <option value="$PROJECT_DIR$/Tema 2/Teoria" />
+          </set>
+        </option>
+      </GradleProjectSettings>
+    </option>
+  </component>
+</project>
