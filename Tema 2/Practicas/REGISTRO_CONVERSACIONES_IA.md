@@ -74,3 +74,134 @@
   GitHub. Como Git no conserva carpetas vacías, se añadirá un `.gitkeep` a `Practicas/sql/`.
 - **Correcciones, fallos o decisiones de diseño:** Se conservará el asunto de commit solicitado
   literalmente; el commit llevará además el tráiler de coautoría habitual.
+
+## 2026-11-30 - Diseño de clientes y tarjetas de fidelización
+
+- **Lo que se pidió:** Proponer una tabla de clientes que distinga registrados y no registrados,
+  con nombre y apellidos obligatorios y teléfono, correo y residencia opcionales; además, modelar
+  tarjetas de fidelización opcionales, no compartibles y limitadas a una por cliente, registrando
+  las fechas de emisión y asignación. Se indicó que código de cliente y número de tarjeta son
+  referencias, no claves primarias, y que todavía no se crearan ni modificaran archivos `.java`
+  ni `.sql`.
+- **Propuesta o generación:** Se añadió a `DISEÑO_MODELO.md` el diseño de las tablas `cliente` y
+  `tarjeta_fidelizacion`, con sus claves primarias autoincrementales, columnas, restricciones y
+  las clases de dominio propuestas `Cliente` y `TarjetaFidelizacion`, sin persistencia ni JDBC.
+- **Correcciones, fallos o decisiones de diseño:** Se documentó qué reglas pueden imponerse con
+  restricciones SQL y cuáles requieren validación de dominio o una operación transaccional. No
+  se crearon ni modificaron archivos `.java` o `.sql`.
+
+## 2026-11-30 - Resumen de los cambios de clientes y tarjetas
+
+- **Lo que se pidió:** Aclarar qué cambios se habían realizado en el documento de diseño.
+- **Propuesta o generación:** Se resumieron las dos tablas, las dos clases de dominio y la
+  separación entre restricciones SQL y reglas de aplicación/transacción.
+- **Correcciones, fallos o decisiones de diseño:** Se aclaró que no se crearon ni modificaron
+  archivos `.java` o `.sql`.
+
+## 2026-11-30 - Registro de las conversaciones sobre clientes y tarjetas
+
+- **Lo que se pidió:** Comprobar si las conversaciones recientes estaban anotadas en este
+  registro y, al confirmarse que faltaban, registrar todas las conversaciones omitidas.
+- **Propuesta o generación:** Se añadieron las entradas anteriores sobre el diseño de clientes y
+  tarjetas y la aclaración de los cambios realizados; esta entrada deja constancia de la consulta
+  y de la petición de completar el registro.
+- **Correcciones, fallos o decisiones de diseño:** Se conservaron las entradas existentes y se
+  añadieron las nuevas al final, sin alterar los registros anteriores.
+
+## 2026-12-01 - Diseño del catálogo de productos de tienda
+
+- **Lo que se pidió:** Añadir al documento de diseño una tabla y clases para productos de cada
+  gasolinera, con referencia comercial única, precio vigente y estado que permita conservar la
+  identidad de productos retirados. Se especificaron modalidades envasada y a granel, sus reglas
+  de cantidad, formatos y precisión de pesada, cálculo polimórfico del ticket y tipos decimales
+  adecuados; se pidió no crear ni modificar archivos `.java` ni `.sql`.
+- **Propuesta o generación:** Se añadió a `DISEÑO_MODELO.md` el diseño de `producto`, `Producto` y
+  sus especializaciones de dominio `ProductoEnvasado` y `ProductoAGranel`, incluyendo restricciones,
+  redondeo monetario `HALF_UP` y conservación de precio e importe en operaciones históricas.
+- **Correcciones, fallos o decisiones de diseño:** Se aclaró expresamente que aunque SQL admita una
+  cantidad decimal como `1,5`, Java debe validar que la cantidad envasada sea entera y positiva.
+  No se crearon ni modificaron archivos `.java` o `.sql`.
+
+## 2026-12-01 - Diseño de ventas de tienda y cobros
+
+- **Lo que se pidió:** Añadir a `DISEÑO_MODELO.md` las tablas y clases de ventas de tienda y sus
+  líneas, con IDs autoincrementales, ticket único en la empresa, estación, empleado, cliente
+  opcional, orden de línea por ticket y conservación de precio e importe históricos. También se
+  pidió integrar los cobros con `Pagos`, distinguir cobro pendiente de pagado y no crear ni
+  modificar archivos `.java` ni `.sql`.
+- **Propuesta o generación:** Se documentaron `venta_tienda`, `linea_venta_tienda` y `pago_tienda`,
+  las clases de dominio `VentaTienda`, `LineaVentaTienda` y `PagoTienda`, y los enums `MedioPago`
+  y `EstadoCobro`. Se describieron la unicidad global del ticket, la obligatoriedad de líneas al
+  registrar, la captura del precio cobrado, los pagos parciales y el cálculo del estado a partir
+  de los importes.
+- **Correcciones, fallos o decisiones de diseño:** El carrito sin líneas se representa como borrador
+  en memoria, no como una venta persistida; la venta y sus líneas se registrarían en una
+  transacción. La integración con `Pagos` se propone como aditiva, conservando los campos,
+  comportamientos y registros de `Repostaje` existentes sin reinterpretarlos ni migrarlos.
+  No se crearon ni modificaron archivos `.java` o `.sql`.
+
+## 2026-12-01 - Registro de la conversación de ventas
+
+- **Lo que se pidió:** Confirmar si las interacciones recientes se estaban registrando y, al
+  detectarse que el diseño de ventas no constaba en el registro, añadir todas las interacciones
+  omitidas de esta conversación.
+- **Propuesta o generación:** Se añadió la entrada sobre el diseño de ventas y cobros y esta
+  entrada sobre la comprobación y actualización del registro.
+- **Correcciones, fallos o decisiones de diseño:** Se conservaron las entradas previas del archivo.
+
+## 2026-12-01 - Diseño de devoluciones de ventas
+
+- **Lo que se pidió:** Añadir al plano una tabla y una clase de dominio para devoluciones
+  individuales vinculadas a líneas de ventas pagadas, con cantidad, motivo, fecha-hora, empleado,
+  importe reintegrado y aptitud para reventa; admitir devoluciones parciales repetidas sin exceder
+  cantidades ni importes originales y sin crear archivos `.java` o `.sql`.
+- **Propuesta o generación:** Se documentaron `devolucion_tienda` y `DevolucionTienda`, con PK
+  autoincremental propia, precio histórico, redondeo, reglas de cantidad, separación de pagos y
+  ausencia de documento agrupador o gestión de existencias.
+- **Correcciones, fallos o decisiones de diseño:** Los límites acumulados y las devoluciones
+  simultáneas quedan para validaciones/transacciones posteriores; no se altera la línea original ni
+  se integra el reintegro como pago. No se crearon ni modificaron archivos `.java` o `.sql`.
+
+## 2026-12-01 - Limpieza del documento de diseño
+
+- **Lo que se pidió:** Ordenar `DISEÑO_MODELO.md` según `CONTEXT.md`, eliminar duplicados y aclarar
+  los encabezados de ventas, pagos y devoluciones, conservando el contenido y las decisiones y sin
+  crear ni modificar archivos `.java` o `.sql`.
+- **Propuesta o generación:** Se ordenaron las secciones SQL y las clases en el mismo flujo: venta,
+  línea, pago y devolución. Se hizo explícito el encabezado de devoluciones y se aclaró la separación
+  entre restricciones SQL y validaciones/transacciones posteriores.
+- **Correcciones, fallos o decisiones de diseño:** Se conservaron las reglas, tablas, restricciones,
+  clases y decisiones previas; no se eliminaron definiciones distintas como si fueran duplicados.
+  No se crearon ni modificaron archivos `.java` o `.sql`.
+
+## 2026-12-01 - Diseño de incidencias de trabajo
+
+- **Lo que se pidió:** Añadir a `DISEÑO_MODELO.md` una tabla y una clase Java de incidencias por
+  estación, con PK autoincremental, referencia única, descripción, apertura, estado y responsable
+  actual opcional. Se pidió distinguir al responsable del supervisor y de las funciones del empleado,
+  explicar las reglas SQL frente a validaciones/transacciones posteriores y no crear ni modificar
+  archivos `.java` o `.sql`.
+- **Propuesta o generación:** Se documentaron `incidencia_trabajo`, `IncidenciaTrabajo` y
+  `EstadoIncidencia`. La incidencia guarda como máximo un responsable vigente, un empleado puede ser
+  responsable de varias y el cambio reemplaza el responsable sin historial en esta fase.
+- **Correcciones, fallos o decisiones de diseño:** La referencia se propuso única en toda la empresa.
+  La FK del responsable queda nullable y sin unicidad. La pertenencia del empleado a la misma estación,
+  las transiciones de estado y la operación de reasignación quedan para validación/transacción.
+  No se crearon ni modificaron archivos `.java` o `.sql`.
+
+## 2026-12-01 - Consulta de líneas modificadas
+
+- **Lo que se pidió:** Indicar los rangos de líneas modificados en `DISEÑO_MODELO.md` para el diseño
+  de incidencias.
+- **Propuesta o generación:** Se señalaron las líneas 12, 197–230, 309–334 y 393–407.
+- **Correcciones, fallos o decisiones de diseño:** No se realizaron cambios en archivos por esta
+  consulta.
+
+## 2026-12-01 - Registro de conversaciones y publicación
+
+- **Lo que se pidió:** Registrar las conversaciones que faltaban en este archivo y hacer push a
+  GitHub con un commit cuyo mensaje sea `Apartados hechos hasta las incidencias de trabajo`.
+- **Propuesta o generación:** Se añadió este registro junto con las entradas faltantes sobre el
+  diseño de incidencias y la consulta de líneas.
+- **Correcciones, fallos o decisiones de diseño:** Se publicarán únicamente los documentos de diseño
+  y registro; se dejarán fuera cambios ajenos del entorno de trabajo.
