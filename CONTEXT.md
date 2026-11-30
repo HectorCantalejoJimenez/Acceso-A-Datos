@@ -67,7 +67,7 @@ información entre ejecuciones.
   a ejercicios de ficheros binarios con Java.
 - **`Tema 2/Teoria/`:** reúne ejemplos teóricos y ejercicios introductorios de JDBC,
   consultas SQL y acceso a SQLite/MySQL.
-- **`Tema 2/Gasolinera 2.0/`:** práctica de evolución de la gasolinera hacia una
+- **`Tema 2/Practicas/Gasolinera 2.0/`:** práctica de evolución de la gasolinera hacia una
   solución basada en persistencia de base de datos relacional.
 - **`Ficheros binarios con Java/`:** proyecto Gradle modular para repasar por partes
   lectura de bytes, escritura binaria, texto, estructuras y archivos BMP.
@@ -100,7 +100,9 @@ Acceso-A-Datos/
 │   ├── README.md
 │   └── ficheros-binarios-java.zip
 └── Tema 2/
-    ├── Gasolinera 2.0/
+    ├── Practicas/
+    │   ├── Caso_practico_Gasolinera_MySQL_Fase_1.md
+    │   └── Gasolinera 2.0/
     ├── Teoria/
     └── CONTEXT.md
 ```

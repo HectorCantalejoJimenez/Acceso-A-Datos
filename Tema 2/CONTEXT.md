@@ -13,8 +13,9 @@ acceso JDBC con dos motores:
 - **MySQL:** servidor de bases de datos al que se conecta el programa mediante
   MySQL Connector/J.
 
-También existe la carpeta `Gasolinera 2.0/`, donde se continúa y amplía el proyecto
-de la práctica de la gasolinera dentro del contexto de persistencia con bases de datos.
+También existe `Practicas/`, donde se encuentra la documentación y el proyecto
+evolucionado de la práctica de la gasolinera dentro del contexto de persistencia
+con bases de datos.
 
 El material incluye:
 
@@ -104,13 +105,22 @@ Gradle en IntelliJ con JDK 21.
 - `data/jardin-botanico.db` es la ubicación habitual de la base SQLite creada para
   los ejemplos.
 
-## `Gasolinera 2.0/`
+## `Practicas/`
 
-Esta carpeta contiene la evolución práctica de la gasolinera. Conserva el modelo Java
-de clientes, repostajes, consola y utilidades, junto a datos CSV y JSON. En las tareas
-de este tema debo completar o adaptar su persistencia para relacionar los datos de la
-práctica con una base de datos y aplicar el flujo JDBC: conexión, consulta o modificación,
-procesamiento de `ResultSet` y cierre controlado de recursos.
+Esta carpeta contiene los enunciados y proyectos prácticos del Tema 2.
+
+`Caso_practico_Gasolinera_MySQL_Fase_1.md` describe la primera fase de adaptación
+de la gasolinera a MySQL. `Gasolinera 2.0/Gasolinera/` conserva el modelo Java de
+clientes, repostajes, consola y utilidades, junto a datos CSV y JSON. En las tareas
+de este tema debo completar o adaptar su persistencia para relacionar los datos de
+la práctica con una base de datos y aplicar el flujo JDBC: conexión, consulta o
+modificación, procesamiento de `ResultSet` y cierre controlado de recursos.
+
+- `sql/` está reservada a los scripts SQL propios de la práctica de la gasolinera
+  (esquema, triggers, datos de ejemplo y comprobaciones). No deben guardarse en
+  `Teoria/sql/`, que contiene los recursos SQL del Jardín Botánico.
+- `DISEÑO_MODELO.md` es el plano de referencia del modelo; todavía no equivale a
+  scripts SQL ejecutables ni a clases Java.
 
 Las carpetas principales son:
 
@@ -147,7 +157,7 @@ Los scripts de `tools/` ayudan a preparar y comprobar los datos sin escribir Jav
 6. Preparar MySQL desde los scripts de `sql/mysql/` o el modelo Workbench.
 7. Repetir el mismo acceso desde Java con MySQL Connector/J, comprobando las diferencias
    de URL, servidor y configuración.
-8. Aplicar el patrón aprendido a `Gasolinera 2.0/` con SQL parametrizado y gestión
+8. Aplicar el patrón aprendido al proyecto de `Practicas/Gasolinera 2.0/` con SQL parametrizado y gestión
    correcta de excepciones.
 
 # Estructura de la carpeta
@@ -155,32 +165,40 @@ Los scripts de `tools/` ayudan a preparar y comprobar los datos sin escribir Jav
 ```text
 Tema 2/
 ├── CONTEXT.md
-├── Gasolinera 2.0/
-│   ├── datosCsv/
-│   ├── datosJson/
-│   ├── out/
-│   ├── src/
-│   ├── Gasolinera/
-│   └── Tema 1.iml
+├── Practicas/
+│   ├── Caso_practico_Gasolinera_MySQL_Fase_1.md
+│   ├── DISEÑO_MODELO.md
+│   ├── REGISTRO_CONVERSACIONES_IA.md
+│   ├── sql/
+│   │   └── (scripts SQL de la práctica de la gasolinera)
+│   └── Gasolinera 2.0/
+│       ├── Gasolinera/
+│       │   ├── datosCsv/
+│       │   ├── datosJson/
+│       │   ├── src/
+│       │   ├── out/
+│       │   └── .idea/
+│       └── Tema 1.iml
 └── Teoria/
-    ├── sql/
-    │   ├── sqlite/
-    │   ├── mysql/
-    │   ├── botanico.sql
-    │   ├── prepararMySQL.sql
-    │   └── ra2_botanico.mwb
-    ├── src/
-    │   ├── main/java/es/iesluisbraille/accesodatos/jardin/
-    │   │   ├── bloque02/
-    │   │   └── bloque03/
-    │   └── test/java/es/iesluisbraille/accesodatos/jardin/bloque02/
-    ├── tools/
-    │   ├── generar_datos.py
-    │   ├── preparar_sqlite.py
-    │   └── validar_sqlite.py
+    ├── README.md
     ├── build.gradle.kts
+    ├── settings.gradle.kts
     ├── gradlew
     ├── gradlew.bat
-    ├── README.md
-    └── settings.gradle.kts
+    ├── sql/
+    │   ├── botanico.sql
+    │   ├── prepararMySQL.sql
+    │   ├── ra2_botanico.mwb
+    │   ├── mysql/
+    │   └── sqlite/
+    ├── src/
+    │   ├── main/
+    │   └── test/
+    └── tools/
+        ├── generar_datos.py
+        ├── preparar_sqlite.py
+        └── validar_sqlite.py
 ```
+
+La estructura anterior muestra los archivos y carpetas principales, omitiendo los directorios
+generados por Gradle e IntelliJ (`.gradle/`, `build/` y `.idea/`).

@@ -30,7 +30,14 @@ que todos usan la misma versión o herramienta.
 - Si me atasco, guíame paso a paso y comprueba cada parte antes de avanzar.
 - Antes de modificar varios archivos o cambiar dependencias o esquemas, explica el alcance y pide
 confirmación.
-- Si escribo `BORRAR`, deshaz todos los cambios que hayas realizado.
+- Después de cada interacción en esta práctica, añade al final de
+`Tema 2/practicas/REGISTRO_CONVERSACIONES_IA.md` un registro breve con: fecha y apartado, lo que te he pedido, qué has propuesto o generado tú,
+y si hubo correcciones, fallos o decisiones de diseño,no hace falta que me pidas permiso para modificar este 
+archivo.
+- Si indico explícitamente `BORRAR`, no borres el contenido registrado en
+`REGISTRO_CONVERSACIONES_IA.md`, pero sí revierte o elimina todo lo demás que hayas hecho en esa
+conversación: reglas añadidas en `AGENT.md`, archivos creados o modificados, y cambios de código o
+esquemas de esa sesión.
 - No subas nada a GitHub salvo que te lo pida explícitamente.
 
 ## Permisos y límites
