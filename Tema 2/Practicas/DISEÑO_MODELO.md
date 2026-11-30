@@ -1,14 +1,16 @@
-# Plano de referencia: gasolineras y surtidores
+# Plano de referencia: gasolinera y organización del trabajo
 
-Este documento recoge el diseño acordado para la primera parte del modelo. Es únicamente una
-referencia: **todavía no se han creado archivos `.java` ni `.sql`**.
+Este documento recoge el diseño de referencia del modelo. Es únicamente una propuesta:
+**todavía no se han creado archivos `.java` ni `.sql`**.
 
 ## Alcance
 
-Se contemplan tres tablas y tres clases de dominio: `gasolinera` / `Gasolinera`,
+La primera parte contempla tres tablas y tres clases de dominio: `gasolinera` / `Gasolinera`,
 `surtidor` / `Surtidor` y `configuracion_facturacion` / `ConfiguracionFacturacion`.
 `EstadoSurtidor` es un `enum` del modelo Java, no una tabla. No se incluyen tickets, líneas de
-ticket, empleados, clientes, depósitos, mangueras ni repostajes.
+ticket, clientes, depósitos, mangueras ni repostajes. La sección de ampliación al final incorpora
+el modelo propuesto para empleados, funciones, su historial de asignaciones y las condiciones
+específicas de cada función.
 
 La identidad técnica de cada fila es un entero autoincremental. Los códigos de gasolinera,
 surtidor y configuración son referencias de negocio independientes de esas claves técnicas.
@@ -159,3 +161,171 @@ contendrán código JDBC.
 - `id` es opcional al importar datos aún no persistidos; no se inventará ni se usará como código
   de negocio. Las fechas se serializarán como ISO-8601 (`yyyy-MM-dd`) y el estado mediante los
   nombres `EN_SERVICIO` o `AVERIADO`.
+
+## Ampliación: personal y organización del trabajo
+
+Esta sección cubre únicamente «El personal y la organización del trabajo» del enunciado. Las
+tablas descritas son una propuesta de esquema MySQL, no un script ejecutable. Todas las tablas
+tienen una clave primaria técnica propia `BIGINT UNSIGNED AUTO_INCREMENT`; las claves de negocio
+se mantienen separadas. Las clases Java son clases de dominio sin JDBC ni lógica de persistencia.
+
+### Tablas SQL propuestas
+
+#### `empleado`
+
+Identifica a la persona de forma estable. Un cambio de estación, de supervisor o de funciones no
+crea otro empleado.
+
+| Columna | Tipo SQL | Nulo | Clave/restricción |
+|---|---|---|---|
+| `id` | `BIGINT UNSIGNED AUTO_INCREMENT` | No | PK |
+| `numero_interno` | `VARCHAR(30)` | No | Único; NIE interno de la empresa; no vacío |
+| `documento_identidad` | `VARCHAR(30)` | No | Único; no vacío |
+| `nombre` | `VARCHAR(100)` | No | No vacío |
+| `telefono` | `VARCHAR(30)` | Sí | — |
+| `correo` | `VARCHAR(254)` | Sí | — |
+| `fecha_incorporacion` | `DATE` | No | — |
+| `gasolinera_id` | `BIGINT UNSIGNED` | No | FK a `gasolinera(id)` |
+| `supervisor_id` | `BIGINT UNSIGNED` | Sí | FK a `empleado(id)`; `CHECK (supervisor_id IS NULL OR supervisor_id <> id)` |
+
+`id` es la PK; `numero_interno` y `documento_identidad` tienen restricciones `UNIQUE` independientes.
+La referencia `gasolinera_id` expresa la adscripción actual: cada empleado tiene una estación y una
+estación puede tener varios empleados. `supervisor_id` permite cero o un supervisor. No se propone
+historial de adscripciones ni de supervisión, pues el enunciado solicita conservar solo la
+supervisión actual; los cambios de estación actualizan esta FK y no la identidad del empleado.
+
+#### `funcion`
+
+Catálogo extensible de funciones; se evita un `ENUM` o una clase fija por cada combinación de
+funciones.
+
+| Columna | Tipo SQL | Nulo | Clave/restricción |
+|---|---|---|---|
+| `id` | `BIGINT UNSIGNED AUTO_INCREMENT` | No | PK |
+| `codigo` | `VARCHAR(40)` | No | Único; no vacío |
+| `nombre` | `VARCHAR(100)` | No | No vacío |
+
+Los códigos iniciales propuestos son `CAJERO`, `EXPENDEDOR`, `RESPONSABLE_TIENDA` y
+`JEFE_ESTACION`. El catálogo puede ampliarse sin alterar el esquema común de asignaciones.
+
+#### `asignacion_funcion`
+
+Cada fila representa un periodo de una función concreta para un empleado, con las condiciones
+propias almacenadas en su tabla de detalle correspondiente.
+
+| Columna | Tipo SQL | Nulo | Clave/restricción |
+|---|---|---|---|
+| `id` | `BIGINT UNSIGNED AUTO_INCREMENT` | No | PK |
+| `empleado_id` | `BIGINT UNSIGNED` | No | FK a `empleado(id)` |
+| `funcion_id` | `BIGINT UNSIGNED` | No | FK a `funcion(id)` |
+| `fecha_inicio` | `DATE` | No | — |
+| `fecha_fin` | `DATE` | Sí | `NULL` significa que sigue vigente; `CHECK (fecha_fin IS NULL OR fecha_fin >= fecha_inicio)` |
+
+No se añade una restricción `UNIQUE` simple sobre empleado y función: la misma persona puede
+recuperar la función en otro periodo. La fecha final debe ser igual o posterior a la inicial.
+Un empleado sin función se representa sencillamente sin filas vigentes —o sin filas en absoluto—
+en esta tabla; no se crea una función de becario ni una asignación vacía.
+
+#### Tablas de condiciones
+
+Cada tabla de condiciones tiene su **propia PK autoincremental**. `asignacion_id` es además
+`NOT NULL`, `UNIQUE` y FK a `asignacion_funcion(id)`, de modo que cada asignación admite como máximo
+un detalle de ese tipo y un detalle no puede existir sin asignación.
+
+| Tabla | Columna | Tipo SQL | Nulo | Clave/restricción |
+|---|---|---|---|---|
+| `condiciones_cajero` | `id` | `BIGINT UNSIGNED AUTO_INCREMENT` | No | PK |
+|  | `asignacion_id` | `BIGINT UNSIGNED` | No | Único; FK a `asignacion_funcion(id)` |
+|  | `limite_devolucion` | `DECIMAL(12,2)` | No | `CHECK (limite_devolucion >= 0)` |
+| `condiciones_expendedor` | `id` | `BIGINT UNSIGNED AUTO_INCREMENT` | No | PK |
+|  | `asignacion_id` | `BIGINT UNSIGNED` | No | Único; FK a `asignacion_funcion(id)` |
+|  | `numero_acreditacion` | `VARCHAR(50)` | No | No vacío |
+|  | `fecha_caducidad` | `DATE` | No | — |
+| `condiciones_responsable_tienda` | `id` | `BIGINT UNSIGNED AUTO_INCREMENT` | No | PK |
+|  | `asignacion_id` | `BIGINT UNSIGNED` | No | Único; FK a `asignacion_funcion(id)` |
+|  | `presupuesto_autorizado` | `DECIMAL(14,2)` | No | `CHECK (presupuesto_autorizado >= 0)` |
+| `condiciones_jefe_estacion` | `id` | `BIGINT UNSIGNED AUTO_INCREMENT` | No | PK |
+|  | `asignacion_id` | `BIGINT UNSIGNED` | No | Único; FK a `asignacion_funcion(id)` |
+|  | `nivel_autorizacion` | `INT UNSIGNED` | No | Rango por definir |
+
+Los importes son decimales para evitar errores de precisión monetaria. La incorporación de una
+función futura requerirá su propio tipo de condiciones y una tabla de detalle con esta misma
+estructura de PK y FK única; no requiere subclases por cada combinación de roles.
+
+### Clases y estructuras Java propuestas
+
+#### `Empleado`
+
+Clase común para todos los empleados; no se crean subclases `Cajero`, `Expendedor`,
+`ResponsableTienda` ni `JefeEstacion`.
+
+| Atributo | Tipo Java | Regla |
+|---|---|---|
+| `id` | `Long` | Clave técnica; puede no estar asignada antes de persistir |
+| `numeroInterno` | `String` | Obligatorio y único |
+| `documentoIdentidad` | `String` | Obligatorio y único |
+| `nombre` | `String` | Obligatorio |
+| `telefono` | `String` | Opcional |
+| `correo` | `String` | Opcional |
+| `fechaIncorporacion` | `LocalDate` | Obligatoria; se conserva aunque cambien estación o funciones |
+| `gasolinera` | `Gasolinera` | Estación actual, obligatoria |
+| `supervisor` | `Empleado` | Opcional; no puede ser el propio empleado |
+| `asignaciones` | `List<AsignacionFuncion>` | Puede estar vacía; representa el historial y lo vigente |
+
+#### `Funcion` y `AsignacionFuncion`
+
+`Funcion` contiene `id: Long`, `codigo: String` y `nombre: String`. `AsignacionFuncion` contiene
+`id: Long`, `empleado: Empleado`, `funcion: Funcion`, `fechaInicio: LocalDate`,
+`fechaFin: LocalDate` nullable y `condiciones: CondicionesFuncion`. Cada nueva asignación registra
+un periodo y sus condiciones; al retirar una función se cierra el periodo, y al recuperarla se crea
+una asignación nueva. El historial anterior no se sobrescribe.
+
+#### Condiciones de función
+
+Se propone una interfaz o tipo común `CondicionesFuncion` y clases de valor específicas:
+
+| Clase | Atributos Java |
+|---|---|
+| `CondicionesCajero` | `limiteDevolucion: BigDecimal` |
+| `CondicionesExpendedor` | `numeroAcreditacion: String`, `fechaCaducidad: LocalDate` |
+| `CondicionesResponsableTienda` | `presupuestoAutorizado: BigDecimal` |
+| `CondicionesJefeEstacion` | `nivelAutorizacion: int` |
+
+El tipo concreto debe corresponder al código de `Funcion` de la asignación. Estas clases contienen
+solo datos y validación de dominio; no acceden a la base de datos.
+
+### Integridad y reglas pendientes
+
+Las claves primarias, unicidades y claves foráneas se pueden garantizar directamente en SQL. Las
+siguientes reglas requieren validación de dominio y/o una operación transaccional:
+
+- **No solapamiento:** para el mismo empleado y la misma función no puede haber periodos que se
+  solapen; sí se permiten funciones distintas simultáneas. Una restricción `UNIQUE` convencional
+  no resuelve solapamientos de rangos, por lo que la operación debe comprobar los periodos
+  existentes y controlar actualizaciones concurrentes. Si las fechas son inclusivas, dos periodos
+  se solapan cuando sus intervalos se intersectan; un fin `NULL` se trata como abierto.
+- **Coherencia de condiciones:** cada asignación debe tener exactamente el detalle correspondiente
+  a su función y ningún detalle de otra. Las cuatro FK únicas aseguran como máximo una fila de cada
+  tabla para una asignación, pero no pueden garantizar por sí solas que exista exactamente la tabla
+  correcta. La operación de alta debe guardar asignación y detalle juntos en una transacción; la
+  correspondencia entre código y tabla se valida en la aplicación o con mecanismos adicionales de
+  base de datos.
+- **Historial:** no se deben actualizar las condiciones de una asignación pasada para reflejar una
+  nueva etapa. El cambio cierra la fila vigente y crea otra en una misma transacción. La ausencia
+  temporal de funciones no necesita fila especial.
+- **Supervisión:** una FK y la regla `supervisor_id <> id` evitan referencias inexistentes y
+  supervisión directa de sí mismo, pero no ciclos indirectos. Antes de asignar o cambiar supervisor
+  se debe recorrer la cadena para asegurar que el empleado no dependa de alguien que está bajo su
+  supervisión. Debe protegerse también frente a cambios concurrentes.
+- **Datos y rangos:** normalizar identificadores antes de comprobar unicidad; validar cadenas no
+  vacías, importes no negativos, fechas de vigencia y el rango permitido de `nivel_autorizacion`.
+  El enunciado no concreta formato del documento, rangos, si la caducidad debe seguir vigente al
+  asignar la función ni las reglas de límites monetarios; quedan por acordar.
+- **Borrado:** no usar eliminaciones en cascada que destruyan el historial de asignaciones o las
+  identidades de supervisor/supervisado. Debe definirse una política de baja lógica o de rechazo
+  cuando existan referencias.
+
+La estación actual del empleado no debe usarse para reconstruir dónde ocurrió una operación
+histórica: las ventas u operaciones deben conservar su propia referencia a estación. El enunciado
+no exige historial de cambios de estación ni de supervisores, por lo que no se incluyen tablas
+históricas para esas relaciones en esta propuesta.
