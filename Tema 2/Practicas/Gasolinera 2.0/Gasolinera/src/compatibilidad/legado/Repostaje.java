@@ -1,3 +1,6 @@
+package compatibilidad.legado;
+
+import java.math.BigDecimal;
 import java.time.LocalDate;
 
 public class Repostaje implements Comparable<Repostaje>{
@@ -66,6 +69,25 @@ public class Repostaje implements Comparable<Repostaje>{
     public void setCombustible(String combustible) {
 
         this.combustible = combustible;
+    }
+
+    public static compatibilidad.legado.Repostaje desdeDominio(dominio.Repostaje repostaje) {
+        if (repostaje.getId() == null) {
+            throw new IllegalStateException("El repostaje necesita un id para persistirse.");
+        }
+        return new compatibilidad.legado.Repostaje(
+                Math.toIntExact(repostaje.getId()),
+                Math.toIntExact(repostaje.getIdCliente()),
+                repostaje.getFecha(),
+                repostaje.getImporte().doubleValue(),
+                repostaje.getLitros().doubleValue(),
+                repostaje.getCombustible());
+    }
+
+    public dominio.Repostaje aDominio() {
+        return new dominio.Repostaje(
+                (long) id, (long) idCliente, fecha,
+                BigDecimal.valueOf(importe), BigDecimal.valueOf(litros), combustible);
     }
 
 

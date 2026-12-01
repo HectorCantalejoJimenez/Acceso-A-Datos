@@ -109,18 +109,21 @@ Gradle en IntelliJ con JDK 21.
 
 Esta carpeta contiene los enunciados y proyectos prácticos del Tema 2.
 
-`Caso_practico_Gasolinera_MySQL_Fase_1.md` describe la primera fase de adaptación
-de la gasolinera a MySQL. `Gasolinera 2.0/Gasolinera/` conserva el modelo Java de
-clientes, repostajes, consola y utilidades, junto a datos CSV y JSON. En las tareas
-de este tema debo completar o adaptar su persistencia para relacionar los datos de
-la práctica con una base de datos y aplicar el flujo JDBC: conexión, consulta o
-modificación, procesamiento de `ResultSet` y cierre controlado de recursos.
+`Caso_practico_Gasolinera_MySQL_Fase_1.md` define la ampliación de la gasolinera.
+`Practicas/Gasolinera 2.0/Gasolinera/` contiene el proyecto Java del dominio, la
+aplicación heredada de consola, la persistencia en CSV/JSON y los datos de ejemplo.
+El modelo de dominio no accede todavía a JDBC; esa persistencia corresponde a una
+fase futura.
 
-- `sql/` está reservada a los scripts SQL propios de la práctica de la gasolinera
-  (esquema, triggers, datos de ejemplo y comprobaciones). No deben guardarse en
-  `Teoria/sql/`, que contiene los recursos SQL del Jardín Botánico.
-- `DISEÑO_MODELO.md` es el plano de referencia del modelo; todavía no equivale a
-  scripts SQL ejecutables ni a clases Java.
+- `sql/` contiene, en orden numérico, esquema, trigger, datos de ejemplo y
+  comprobaciones de MySQL. Su README explica requisitos, orden y precauciones.
+- `DISEÑO_MODELO.md` documenta el modelo relacional, las decisiones Java/MySQL,
+  las reglas cubiertas y pendientes, las evidencias disponibles y tres operaciones
+  JDBC futuras. No incluye diagrama entidad-relación.
+- `DICCIONARIO_DATOS.md` describe las columnas, tipos, nulabilidad, claves y reglas
+  de las 23 tablas.
+- `AUDITORIA_IA.odt` recoge ejemplos concretos de aciertos y errores del trabajo
+  asistido por IA; `REGISTRO_CONVERSACIONES_IA.md` conserva el registro breve.
 
 Las carpetas principales son:
 
@@ -168,9 +171,15 @@ Tema 2/
 ├── Practicas/
 │   ├── Caso_practico_Gasolinera_MySQL_Fase_1.md
 │   ├── DISEÑO_MODELO.md
+│   ├── DICCIONARIO_DATOS.md
+│   ├── AUDITORIA_IA.odt
 │   ├── REGISTRO_CONVERSACIONES_IA.md
 │   ├── sql/
-│   │   └── (scripts SQL de la práctica de la gasolinera)
+│   │   ├── README.md
+│   │   ├── 01_esquema.sql
+│   │   ├── 02_triggers.sql
+│   │   ├── 03_datos.sql
+│   │   └── 04_comprobaciones.sql
 │   └── Gasolinera 2.0/
 │       ├── Gasolinera/
 │       │   ├── datosCsv/

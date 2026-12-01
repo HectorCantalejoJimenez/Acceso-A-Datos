@@ -2,11 +2,17 @@ import java.nio.file.Path;
 import java.util.Locale;
 import java.util.Scanner;
 
+import consola.ConsolaPrincipal;
+import persistencia.AlmacenamientoDatos;
+import persistencia.GestorArchivosJson;
+import persistencia.GestorArchivosCsv;
+import persistencia.TraductorCsvAJson;
+
 public class Main {
 
     public static void main(String[] args) {
-        Path carpetaDatosJson = Path.of("Tema 1","datosJson");
-        Path carpetaDatosCsv = Path.of("Tema 1","datosCsv");
+        Path carpetaDatosJson = Path.of("datosJson");
+        Path carpetaDatosCsv = Path.of("datosCsv");
         AlmacenamientoDatos almacenamientoJson = new GestorArchivosJson(carpetaDatosJson);
         AlmacenamientoDatos almacenamientoCsv = new GestorArchivosCsv(carpetaDatosCsv);
 
@@ -39,4 +45,3 @@ public class Main {
         }
     }
 }
-

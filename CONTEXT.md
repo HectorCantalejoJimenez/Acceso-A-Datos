@@ -67,8 +67,9 @@ información entre ejecuciones.
   a ejercicios de ficheros binarios con Java.
 - **`Tema 2/Teoria/`:** reúne ejemplos teóricos y ejercicios introductorios de JDBC,
   consultas SQL y acceso a SQLite/MySQL.
-- **`Tema 2/Practicas/Gasolinera 2.0/`:** práctica de evolución de la gasolinera hacia una
-  solución basada en persistencia de base de datos relacional.
+- **`Tema 2/Practicas/Gasolinera 2.0/`:** modelo de dominio Java y aplicación heredada
+  con persistencia CSV/JSON; el esquema SQL está en `Tema 2/Practicas/sql/`. La
+  persistencia JDBC de esta ampliación todavía no está implementada.
 - **`Ficheros binarios con Java/`:** proyecto Gradle modular para repasar por partes
   lectura de bytes, escritura binaria, texto, estructuras y archivos BMP.
 
@@ -77,7 +78,8 @@ información entre ejecuciones.
 ```text
 Acceso-A-Datos/
 ├── CONTEXT.md
-├── AGENT.md
+├── AGENTS.md
+├── README.md
 ├── Ficheros binarios con Java/
 │   ├── .gradle/
 │   ├── .idea/
@@ -100,9 +102,20 @@ Acceso-A-Datos/
 │   ├── README.md
 │   └── ficheros-binarios-java.zip
 └── Tema 2/
+    ├── CONTEXT.md
     ├── Practicas/
+    │   ├── AUDITORIA_IA.odt
     │   ├── Caso_practico_Gasolinera_MySQL_Fase_1.md
-    │   └── Gasolinera 2.0/
-    ├── Teoria/
-    └── CONTEXT.md
+    │   ├── DICCIONARIO_DATOS.md
+    │   ├── DISEÑO_MODELO.md
+    │   ├── REGISTRO_CONVERSACIONES_IA.md
+    │   ├── Gasolinera 2.0/
+    │   │   └── Gasolinera/
+    │   └── sql/
+    │       ├── README.md
+    │       ├── 01_esquema.sql
+    │       ├── 02_triggers.sql
+    │       ├── 03_datos.sql
+    │       └── 04_comprobaciones.sql
+    └── Teoria/
 ```

@@ -1,3 +1,5 @@
+package compatibilidad.legado;
+
 public class Cliente implements Comparable<Cliente> {
 
     private final int id;

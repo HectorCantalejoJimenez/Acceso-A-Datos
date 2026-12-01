@@ -1,3 +1,10 @@
+package aplicacion;
+
+import consola.Utilidades;
+import compatibilidad.legado.Cliente;
+import compatibilidad.legado.Repostaje;
+import persistencia.AlmacenamientoDatos;
+
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
@@ -169,7 +176,11 @@ public class Gasolinera {
         System.out.println("Elija si quiere Diesel o Gasolina 95");
         String combustible = tipoCombustible();
 
-        Repostaje newRepostaje = new Repostaje(id,idCli,fechaRepostaje,importe,litros,combustible);
+        dominio.Repostaje repostajeDominio = new dominio.Repostaje(
+                (long) id, (long) idCli, fechaRepostaje,
+                java.math.BigDecimal.valueOf(importe),
+                java.math.BigDecimal.valueOf(litros), combustible);
+        Repostaje newRepostaje = Repostaje.desdeDominio(repostajeDominio);
         repostajes.add(newRepostaje);
         System.out.println("Se ha añadido el repostaje.Su id es: " + id);
 

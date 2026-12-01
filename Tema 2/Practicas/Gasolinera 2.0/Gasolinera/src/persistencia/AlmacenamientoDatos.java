@@ -1,3 +1,8 @@
+package persistencia;
+
+import compatibilidad.legado.Cliente;
+import compatibilidad.legado.Repostaje;
+
 import java.util.List;
 
 public interface AlmacenamientoDatos {

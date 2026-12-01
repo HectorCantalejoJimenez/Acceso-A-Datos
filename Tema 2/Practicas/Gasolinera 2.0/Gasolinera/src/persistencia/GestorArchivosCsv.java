@@ -1,3 +1,8 @@
+package persistencia;
+
+import compatibilidad.legado.Cliente;
+import compatibilidad.legado.Repostaje;
+
 import java.io.BufferedWriter;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -133,4 +138,3 @@ public class GestorArchivosCsv implements AlmacenamientoDatos{
         return lista;
     }
 }
-

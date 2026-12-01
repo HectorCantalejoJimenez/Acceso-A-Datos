@@ -1,19 +1,46 @@
 # Plano de referencia: gasolinera y organización del trabajo
 
-Este documento recoge el diseño de referencia del modelo. Es únicamente una propuesta:
-**todavía no se han creado archivos `.java` ni `.sql`**.
+Este documento recoge el diseño textual de referencia del modelo, sin diagrama entidad-relación.
+El modelo Java de dominio está implementado en `Gasolinera 2.0/Gasolinera/src/dominio`; los scripts
+ejecutables del esquema, trigger, datos y comprobaciones están en `sql/` y se deben ejecutar en el
+orden indicado en sus comentarios.
 
 ## Alcance
 
-La primera parte contempla tres tablas y tres clases de dominio: `gasolinera` / `Gasolinera`,
-`surtidor` / `Surtidor` y `configuracion_facturacion` / `ConfiguracionFacturacion`.
-`EstadoSurtidor` es un `enum` del modelo Java, no una tabla. No se incluyen tickets, líneas de
-ticket, clientes, depósitos, mangueras ni repostajes. La sección de ampliación al final incorpora
-el modelo propuesto para empleados, incidencias de trabajo, funciones, su historial de asignaciones
-y las condiciones específicas de cada función.
+El núcleo inicial contempla `gasolinera` / `Gasolinera`, `surtidor` / `Surtidor` y
+`configuracion_facturacion` / `ConfiguracionFacturacion`. `EstadoSurtidor` es un `enum` del modelo
+Java, no una tabla. Las secciones de ampliación desarrollan clientes y tarjetas, productos y
+proveedores, campañas e inscripciones, ventas, pagos, devoluciones, empleados, funciones,
+incidencias y el historial de precios. Los depósitos, mangueras y repostajes siguen fuera del nuevo
+modelo de datos; la información y funcionalidad previa de repostajes se conserva.
 
 La identidad técnica de cada fila es un entero autoincremental. Los códigos de gasolinera,
 surtidor y configuración son referencias de negocio independientes de esas claves técnicas.
+
+### Convenciones comunes del esquema
+
+Todas las tablas, incluidas las asociaciones, líneas e historiales, tienen una única clave primaria
+entera `BIGINT UNSIGNED AUTO_INCREMENT`; `id` lo genera MySQL y no es una referencia de negocio.
+Los códigos, números y referencias comerciales se conservan en columnas independientes y sus
+restricciones `UNIQUE` se indican en la tabla correspondiente. Las claves técnicas se consideran
+inmutables: no se reutilizan ni se cambian para representar un cambio de negocio.
+
+Salvo `id`, que genera su valor automáticamente, el esquema no define valores predeterminados.
+`fecha_hora` del historial de precios la completa el trigger cuando este inserta la fila; una
+inserción manual en esa tabla tendría que informar la fecha. Por tanto, las columnas `NOT NULL`
+deben recibir un valor en el alta; una columna nullable omitida queda en `NULL`. No se presupone
+que MySQL invente estados, fechas, códigos, cantidades ni importes. Cualquier valor inicial que la
+aplicación decida usar debe enviarse explícitamente y respetar las restricciones documentadas.
+
+Las claves foráneas usan el comportamiento restrictivo de InnoDB (`RESTRICT`/`NO ACTION`) tanto al
+eliminar como al modificar la clave referenciada; no se propone `ON DELETE CASCADE` ni
+`ON UPDATE CASCADE`. En consecuencia, una fila padre no se puede borrar ni cambiar de `id` mientras
+haya filas que la referencien. Las relaciones se modifican mediante las operaciones de negocio
+descritas, sin borrar automáticamente datos históricos o asociados. Estas restricciones no obligan
+a que un padre tenga filas hijas: las reglas de mínimo de hijos se deben comprobar como parte de
+las transacciones indicadas más adelante. Modificar otros atributos del padre no cambia sus
+referencias automáticamente; si el atributo participa en una regla entre filas, la operación debe
+volver a validar esa regla. Los `CHECK` citados requieren MySQL 8.0.16 o posterior.
 
 ## Esquema SQL propuesto
 
@@ -596,6 +623,10 @@ CONSTRAINT chk_producto_modalidad CHECK (
 )
 ```
 
+Además de sus restricciones de fila, cada producto debe mantener al menos un proveedor mediante
+`acuerdo_suministro`; es una regla de existencia entre filas que se comprueba al confirmar la
+transacción, no una columna ni un `CHECK` de esta tabla.
+
 `DECIMAL(12,2)` representa el precio sin aproximaciones binarias y limita su escala almacenada a
 dos decimales. La aplicación también debe rechazar precios no positivos o con más de dos decimales
 significativos, en vez de redondear silenciosamente el precio recibido. El límite de seis decimales
@@ -627,6 +658,7 @@ misma operación polimórfica, sin decidir la modalidad con condicionales repeti
 | `Producto` | `descripcion` | `String` | Obligatoria y no vacía |
 | `Producto` | `precioVenta` | `BigDecimal` | Obligatorio, positivo y con máximo dos decimales |
 | `Producto` | `estadoComercializacion` | `EstadoComercializacion` | `ACTIVO` o `RETIRADO`; retirarlo no elimina su identidad |
+| `Producto` | `acuerdosSuministro` | `List<AcuerdoSuministro>` | Al menos uno al confirmar el alta; cada acuerdo tiene proveedor y condiciones |
 | `ProductoEnvasado` | `formatoEnvase` | `String` | Obligatorio; describe el envase |
 | `ProductoAGranel` | `precisionPesada` | `int` | Decimales admitidos en kg, de 0 a 6 |
 
@@ -648,6 +680,144 @@ validar esa cantidad. Java debe comprobar que la cantidad de un envasado sea ent
 para un producto a granel debe comprobar que sea positiva y respete la precisión de pesada
 admitida. La misma validación de dominio se aplica antes de calcular o preparar el ticket.
 
+## Ampliación: proveedores y acuerdos de suministro
+
+El catálogo incluye únicamente proveedores con al menos un acuerdo de suministro. La relación
+entre `proveedor` y `producto` es muchos-a-muchos y se representa mediante `acuerdo_suministro`,
+que además conserva los datos propios del acuerdo vigente. No se conserva el historial completo de
+cambios de condiciones. Cada tabla tiene su propia PK autoincremental; ni el código interno, ni la
+identificación fiscal, ni las referencias usadas por un proveedor son claves primarias.
+
+### Tablas SQL propuestas
+
+#### `proveedor`
+
+Identifica a una empresa proveedora con la que ya existe un acuerdo. No se almacenan contactos en
+negociación sin suministro vigente.
+
+| Columna | Tipo SQL | Nulo | Clave/restricción |
+|---|---|---|---|
+| `id` | `BIGINT UNSIGNED AUTO_INCREMENT` | No | PK técnica propia |
+| `codigo_interno` | `VARCHAR(30)` | No | Único; referencia de negocio; no vacío |
+| `identificacion_fiscal` | `VARCHAR(30)` | No | Única; no vacía; conservar como texto |
+| `razon_social` | `VARCHAR(150)` | No | Obligatoria y no vacía |
+| `telefono` | `VARCHAR(30)` | Sí | Opcional |
+| `correo` | `VARCHAR(254)` | Sí | Opcional |
+| `direccion` | `VARCHAR(255)` | Sí | Opcional |
+
+Restricciones propuestas:
+
+```sql
+PRIMARY KEY (id),
+CONSTRAINT uq_proveedor_codigo_interno UNIQUE (codigo_interno),
+CONSTRAINT uq_proveedor_identificacion_fiscal UNIQUE (identificacion_fiscal),
+CONSTRAINT chk_proveedor_codigo_no_vacio
+    CHECK (CHAR_LENGTH(TRIM(codigo_interno)) > 0),
+CONSTRAINT chk_proveedor_identificacion_no_vacia
+    CHECK (CHAR_LENGTH(TRIM(identificacion_fiscal)) > 0),
+CONSTRAINT chk_proveedor_razon_social_no_vacia
+    CHECK (CHAR_LENGTH(TRIM(razon_social)) > 0)
+```
+
+La identificación fiscal se almacena como texto para conservar prefijos, letras y ceros iniciales.
+La unicidad de estos identificadores se evalúa sobre el valor almacenado; la normalización de
+espacios, mayúsculas u otros formatos debe hacerse antes del alta y de las comparaciones de negocio.
+No se declara ningún dato de contacto obligatorio: la razón social y los identificadores sí lo son.
+
+#### `acuerdo_suministro`
+
+Cada fila asocia exactamente un proveedor y un producto y expresa las condiciones vigentes
+conocidas para ese par. La PK de la asociación es propia; `UNIQUE (proveedor_id, producto_id)`
+impide duplicar un acuerdo vigente del mismo par. El precio es el precio de compra acordado, no el
+precio de venta del catálogo.
+
+| Columna | Tipo SQL | Nulo | Clave/restricción |
+|---|---|---|---|
+| `id` | `BIGINT UNSIGNED AUTO_INCREMENT` | No | PK técnica propia |
+| `proveedor_id` | `BIGINT UNSIGNED` | No | FK a `proveedor(id)` |
+| `producto_id` | `BIGINT UNSIGNED` | No | FK a `producto(id)` |
+| `referencia_proveedor` | `VARCHAR(60)` | No | Referencia que usa este proveedor; no vacía |
+| `precio_compra` | `DECIMAL(12,2)` | No | Precio acordado, mayor que cero |
+| `plazo_entrega_dias` | `SMALLINT UNSIGNED` | No | Plazo habitual en días; cero permite entrega el mismo día |
+
+Restricciones propuestas:
+
+```sql
+PRIMARY KEY (id),
+CONSTRAINT uq_acuerdo_suministro_par UNIQUE (proveedor_id, producto_id),
+CONSTRAINT uq_acuerdo_suministro_referencia
+    UNIQUE (proveedor_id, referencia_proveedor),
+CONSTRAINT fk_acuerdo_suministro_proveedor
+    FOREIGN KEY (proveedor_id) REFERENCES proveedor (id),
+CONSTRAINT fk_acuerdo_suministro_producto
+    FOREIGN KEY (producto_id) REFERENCES producto (id),
+CONSTRAINT chk_acuerdo_referencia_no_vacia
+    CHECK (CHAR_LENGTH(TRIM(referencia_proveedor)) > 0),
+CONSTRAINT chk_acuerdo_precio_compra_positivo CHECK (precio_compra > 0),
+CONSTRAINT chk_acuerdo_plazo_no_negativo CHECK (plazo_entrega_dias >= 0)
+```
+
+La referencia del proveedor es única dentro de ese proveedor, pero distintos proveedores pueden
+usar la misma referencia. `precio_compra` no se deriva de `producto.precio_venta`: son importes
+distintos y pueden cambiar independientemente. Al no haber historial de acuerdos, actualizar sus
+condiciones reemplaza las vigentes; para auditar cambios habrá que añadir historial en otra fase.
+No se define valor predeterminado para ninguna columna salvo la generación automática de `id`.
+
+### Clases de dominio Java propuestas
+
+#### `Proveedor`
+
+| Atributo | Tipo Java | Regla |
+|---|---|---|
+| `id` | `Long` | Clave técnica; puede no estar asignada antes de persistir |
+| `codigoInterno` | `String` | Obligatorio, no vacío y único |
+| `identificacionFiscal` | `String` | Obligatoria, no vacía y única |
+| `razonSocial` | `String` | Obligatoria y no vacía |
+| `telefono` | `String` | Opcional |
+| `correo` | `String` | Opcional |
+| `direccion` | `String` | Opcional |
+| `acuerdosSuministro` | `List<AcuerdoSuministro>` | Al menos uno al confirmar el alta del proveedor |
+
+#### `AcuerdoSuministro`
+
+| Atributo | Tipo Java | Regla |
+|---|---|---|
+| `id` | `Long` | Clave técnica propia; puede no estar asignada antes de persistir |
+| `proveedor` | `Proveedor` | Obligatorio |
+| `producto` | `Producto` | Obligatorio |
+| `referenciaProveedor` | `String` | Obligatoria; única dentro del proveedor |
+| `precioCompra` | `BigDecimal` | Obligatorio, positivo y con máximo dos decimales |
+| `plazoEntregaDias` | `int` | Obligatorio; cero o positivo |
+
+`Producto` expone además sus acuerdos de suministro como `List<AcuerdoSuministro>`. La relación se
+representa con una única clase de asociación, no con listas de productos y proveedores que dupliquen
+los datos y condiciones del mismo acuerdo. Las colecciones y métodos de dominio no contienen JDBC
+ni lógica de persistencia.
+
+### Integridad y reglas del acuerdo
+
+**Garantizado por SQL:** la PK autoincremental propia, unicidad de códigos e identificación fiscal,
+existencia de las filas referenciadas, no duplicación del par proveedor-producto ni de la referencia
+dentro de un proveedor, obligatoriedad de las condiciones y restricciones de precio/plazo.
+Las FK restrictivas impiden borrar un proveedor o producto mientras tenga acuerdos asociados.
+
+**Control transaccional posterior:** las FK no garantizan que un proveedor tenga al menos un acuerdo
+ni que un producto tenga al menos un proveedor; tampoco una restricción `UNIQUE` ni un `CHECK`
+pueden exigir la existencia de filas hijas en la otra tabla. El alta de proveedor debe crear al
+menos un acuerdo en la misma transacción; el alta de producto debe crear al menos un acuerdo con un
+proveedor existente, también en la transacción que registra el producto. No se confirma ni se deja
+visible un alta parcial.
+
+Antes de retirar un acuerdo, una transacción debe comprobar que, al terminar, cada proveedor y
+producto que se conserva sigue relacionado con al menos un acuerdo. Si se elimina definitivamente
+un proveedor o un producto, la operación debe eliminar su asociación dentro de la misma unidad de
+trabajo y verificar que no deja aislado al otro extremo; en el producto se aplica además la política
+de conservar productos retirados para trazabilidad, por lo que su borrado no es una operación
+ordinaria. Las operaciones que crean, reemplazan o eliminan acuerdos deben bloquear o serializar
+las filas relevantes para que dos cambios simultáneos no superen la comprobación dejando un extremo
+sin relaciones. Se manejarán asimismo las colisiones de `UNIQUE` concurrentes. No se usa borrado en
+cascada y no se mantiene historial de condiciones en esta fase.
+
 ### Reglas de aplicación y conservación histórica
 
 - Solo se pueden preparar nuevas ventas de productos `ACTIVO`; un producto `RETIRADO` continúa
@@ -663,6 +833,125 @@ admitida. La misma validación de dominio se aplica antes de calcular o preparar
   calculado. Las FK históricas deben impedir eliminar un producto ya referenciado.
 - `CHECK` se aplica en MySQL 8.0.16 y posteriores. La aplicación debe validar igualmente sus reglas
   de dominio y comunicar los errores de cantidad o precio antes de preparar el ticket.
+
+### Historial de cambios del precio de venta
+
+Cada cambio real del precio vigente se registra en una tabla de historial independiente. Este
+historial pertenece al catálogo de productos y no se mezcla con historiales de otras entidades.
+La escritura la realiza MySQL mediante un trigger, no Java: también se registra si el precio se
+cambia directamente desde una herramienta SQL.
+
+#### Tabla SQL propuesta: `historial_precio_producto`
+
+| Columna | Tipo SQL | Nulo | Clave/restricción |
+|---|---|---|---|
+| `id` | `BIGINT UNSIGNED AUTO_INCREMENT` | No | Clave primaria |
+| `producto_id` | `BIGINT UNSIGNED` | No | FK a `producto(id)` |
+| `precio_anterior` | `DECIMAL(12,2)` | No | Precio vigente antes del cambio |
+| `precio_nuevo` | `DECIMAL(12,2)` | No | Precio vigente después del cambio |
+| `fecha_hora` | `DATETIME(6)` | No | Fecha y hora del cambio, generadas por MySQL |
+
+Definición propuesta:
+
+```sql
+CREATE TABLE historial_precio_producto (
+    id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+    producto_id BIGINT UNSIGNED NOT NULL,
+    precio_anterior DECIMAL(12,2) NOT NULL,
+    precio_nuevo DECIMAL(12,2) NOT NULL,
+    fecha_hora DATETIME(6) NOT NULL,
+    PRIMARY KEY (id),
+    CONSTRAINT fk_historial_precio_producto
+        FOREIGN KEY (producto_id) REFERENCES producto (id)
+) ENGINE = InnoDB;
+```
+
+No se define borrado en cascada: el producto conserva su identidad mientras existan referencias
+históricas. La tabla es exclusiva para cambios del precio de venta del catálogo.
+
+#### Trigger MySQL propuesto
+
+```sql
+DELIMITER //
+
+CREATE TRIGGER trg_producto_historial_precio
+AFTER UPDATE ON producto
+FOR EACH ROW
+BEGIN
+    IF NOT (OLD.precio_venta <=> NEW.precio_venta) THEN
+        INSERT INTO historial_precio_producto (
+            producto_id,
+            precio_anterior,
+            precio_nuevo,
+            fecha_hora
+        )
+        VALUES (
+            NEW.id,
+            OLD.precio_venta,
+            NEW.precio_venta,
+            CURRENT_TIMESTAMP(6)
+        );
+    END IF;
+END//
+
+DELIMITER ;
+```
+
+El trigger solo se ejecuta al actualizar una fila ya existente y compara el valor anterior con el
+nuevo usando comparación null-safe de MySQL; con `precio_venta NOT NULL`, solo inserta cuando el
+precio cambia realmente. Guardar el mismo precio o modificar únicamente otro atributo no genera
+filas; el alta inicial tampoco genera historial. Como las dos tablas usan InnoDB, la inserción del
+historial forma parte de la misma transacción: un `ROLLBACK` deshace tanto la modificación del
+producto como su registro histórico.
+
+#### Clase de dominio Java propuesta: `HistorialPrecioProducto`
+
+| Atributo | Tipo Java | Regla |
+|---|---|---|
+| `id` | `Long` | Clave primaria autoincremental; puede no estar asignada antes de persistir |
+| `producto` | `Producto` | Producto cuyo precio cambió |
+| `precioAnterior` | `BigDecimal` | Precio anterior, con dos decimales |
+| `precioNuevo` | `BigDecimal` | Precio nuevo, con dos decimales |
+| `fechaHora` | `LocalDateTime` | Instante del cambio registrado por MySQL |
+
+Es una representación de dominio de solo consulta, sin JDBC ni lógica de persistencia. La
+aplicación no ofrece operaciones ordinarias para editar o borrar estos registros; la cuenta de
+aplicación debe tener solo permiso de lectura sobre la tabla de historial. El trigger, con un
+`DEFINER` y permisos de inserción configurados para ello, es quien añade las filas.
+
+#### Responsabilidades SQL y de la aplicación
+
+**Garantizado por SQL:**
+
+- El trigger registra automáticamente producto, precio anterior, precio nuevo y fecha-hora ante
+  cualquier actualización real del precio, independientemente de que la actualización venga de
+  Java o de una herramienta SQL.
+- El trigger no registra altas, actualizaciones de otros campos ni escrituras que mantengan el
+  mismo precio. La PK autoincremental identifica cada cambio.
+- InnoDB incluye el registro en la transacción que modifica `producto`, de modo que un rollback
+  revierte ambos cambios.
+- La FK vincula cada apunte con su producto y evita que una eliminación ordinaria del producto
+  deje referencias rotas; no se configura `ON DELETE CASCADE`.
+
+**Responsabilidades de aplicación y operación:**
+
+- Java valida el precio nuevo según las reglas del dominio y comunica los errores antes de solicitar
+  el cambio. La base de datos mantiene sus restricciones de precio y escala.
+- La aplicación presenta el historial como consulta y no expone edición ni borrado ordinarios.
+  Los permisos de base de datos deben impedir esas operaciones a la cuenta de aplicación; el
+  control de acceso de usuarios con privilegios administrativos es una responsabilidad operativa.
+- La clase Java solo representa los datos recuperados; no inserta el historial ni sustituye al
+  trigger.
+
+#### Ampliaciones opcionales posteriores
+
+- Un trigger independiente para incrementar existencias cuando se registre una devolución apta
+  para reventa. Requerirá definir el modelo de stock y sus reglas; no forma parte de este historial.
+- Un mecanismo SQL para bloquear la modificación o el borrado de líneas de ventas cerradas.
+  Requerirá precisar qué estados cierran una venta y cómo se realizan correcciones autorizadas.
+
+Estas ampliaciones son independientes y no sustituyen ni modifican el trigger de historial de
+precios.
 
 ## Ampliación: campañas promocionales e inscripciones
 
@@ -699,18 +988,21 @@ CONSTRAINT chk_campania_fechas CHECK (fecha_fin >= fecha_inicio)
 #### `inscripcion_campania`
 
 Cada fila registra a un cliente en una campaña y conserva la fecha de inscripción. La clave
-compuesta impide repetir la inscripción del mismo cliente en la misma campaña.
+primaria es un identificador técnico propio; la restricción `UNIQUE` sobre la pareja impide repetir
+la inscripción del mismo cliente en la misma campaña.
 
 | Columna | Tipo SQL | Nulo | Clave/restricción |
 |---|---|---|---|
-| `campania_id` | `BIGINT UNSIGNED` | No | PK compuesta; FK a `campania_promocional(id)` |
-| `cliente_id` | `BIGINT UNSIGNED` | No | PK compuesta; FK a `cliente(id)` |
+| `id` | `BIGINT UNSIGNED AUTO_INCREMENT` | No | PK técnica propia |
+| `campania_id` | `BIGINT UNSIGNED` | No | FK a `campania_promocional(id)` |
+| `cliente_id` | `BIGINT UNSIGNED` | No | FK a `cliente(id)` |
 | `fecha_inscripcion` | `DATE` | No | Fecha en que se apunta |
 
 Restricciones propuestas:
 
 ```sql
-PRIMARY KEY (campania_id, cliente_id),
+PRIMARY KEY (id),
+CONSTRAINT uq_inscripcion_campania_cliente UNIQUE (campania_id, cliente_id),
 CONSTRAINT fk_inscripcion_campania
     FOREIGN KEY (campania_id) REFERENCES campania_promocional (id),
 CONSTRAINT fk_inscripcion_cliente
@@ -739,6 +1031,7 @@ registrados de no registrados.
 
 | Atributo | Tipo Java | Regla |
 |---|---|---|
+| `id` | `Long` | Clave primaria técnica; puede no estar asignada antes de persistir |
 | `campania` | `CampaniaPromocional` | Obligatoria |
 | `cliente` | `Cliente` | Obligatorio y registrado al inscribirse; puede tener tarjeta o no |
 | `fechaInscripcion` | `LocalDate` | Obligatoria |
@@ -755,8 +1048,8 @@ consultas, JDBC ni lógica de persistencia.
 - PK autoincremental de campaña, unicidad del código y obligatoriedad de sus campos.
 - Coherencia de fechas de la campaña (`fecha_fin >= fecha_inicio`).
 - Existencia de cliente y campaña para cada inscripción mediante FK.
-- Unicidad del par `(campania_id, cliente_id)`, por lo que no se puede guardar dos veces la misma
-  inscripción.
+- PK autoincremental propia de cada inscripción y unicidad del par `(campania_id, cliente_id)`,
+  por lo que no se puede guardar dos veces la misma inscripción.
 - La ausencia de una obligación de filas en `inscripcion_campania` permite campañas sin
   participantes y clientes sin campañas.
 
@@ -960,6 +1253,11 @@ Al añadir una línea se captura el precio vigente del producto y se conserva co
 Las actualizaciones posteriores del catálogo no modifican ni el precio ni el importe de la línea.
 La cantidad aplica las reglas de `ProductoEnvasado` o `ProductoAGranel` ya definidas.
 
+`precio_unitario` es una duplicación intencionada del precio de catálogo al momento de la venta:
+es una instantánea histórica necesaria para explicar cuánto se cobró y calcular devoluciones
+futuras. Consultar el precio vigente o reconstruirlo a partir del historial no representaría
+necesariamente el precio aplicado a esa línea.
+
 #### `PagoTienda`, `MedioPago` y `EstadoCobro`
 
 `PagoTienda` contiene `id: Long`, `venta: VentaTienda`, `importe: BigDecimal`,
@@ -999,7 +1297,10 @@ reemplazan ni se renombran los datos del modelo anterior. Los cobros nuevos se r
 
 Es una clase de dominio Java, sin JDBC ni lógica de persistencia. Cada instancia representa una
 devolución individual; varias líneas devueltas generan varias instancias y filas, sin una clase o
-documento que las agrupe.
+documento que las agrupe. `importe_reintegrado` también se conserva como instantánea del importe
+efectivamente aceptado: se calcula con el precio histórico de la línea, el redondeo acordado y el
+saldo reintegrable que quedaba, no con el precio vigente del producto. Así se puede auditar el
+reintegro registrado y limitar su acumulado aunque cambien posteriormente los datos del catálogo.
 
 ### Integridad SQL y reglas para validaciones/transacciones posteriores
 
@@ -1060,3 +1361,102 @@ documento que las agrupe.
 Los `CHECK` requieren MySQL 8.0.16 o posterior. Se deben validar también en el dominio las
 restricciones que dependan de varias filas, especialmente el mínimo de una línea al registrar y
 la igualdad del total para considerar pagada la venta.
+
+## Matriz final de garantías y controles pendientes
+
+Esta relación resume dónde se aplica cada regla del caso. «SQL» significa PK, `UNIQUE`, `NOT NULL`,
+`CHECK` y FK ordinarias; ninguna FK ordinaria impone la existencia de filas hijas. El único trigger
+implementado es el historial automático de cambios de precio. La última columna identifica reglas
+que requieren dominio y/o transacciones; no implica que todas estén pendientes en Java.
+
+| Regla del caso | Garantizado por SQL | Trigger | Control de dominio/transacción posterior |
+|---|---|---|---|
+| Identidad técnica frente a códigos y referencias de negocio | PK propia autoincremental por tabla; `UNIQUE` sobre los códigos/referencias especificados | No aplica | No usar nunca una referencia de negocio como FK o sustituir con ella el `id` |
+| Una configuración por gasolinera | FK y `UNIQUE (gasolinera_id)` impiden configuración huérfana o duplicada para una estación | No aplica | Alta conjunta gasolinera-configuración: el esquema no puede exigir que toda gasolinera tenga una configuración al confirmar |
+| Al menos un surtidor por gasolinera | FK y unicidad de número visible por estación; no exige hijos | No aplica | Alta con surtidor inicial y rechazo de baja del último surtidor, en una transacción protegida ante concurrencia |
+| Adscripción del empleado y responsable de incidencia existente | FK a estación/empleado; nulabilidad permite supervisor o responsable opcional | No aplica | Evitar ciclos de supervisión; comprobar que responsable e incidencia pertenecen a la misma estación; proteger los cambios concurrentes |
+| Funciones, condiciones e historial | PK, FK, fechas válidas y como máximo un detalle de cada tabla por asignación mediante `UNIQUE` | No aplica | Cerrar y crear periodos sin solapamientos; garantizar que exista exactamente el detalle correcto; efectuar alta/cambio en una transacción y conservar periodos pasados |
+| Cliente registrado y tarjeta | Unicidad de código/número, coherencia de cliente registrado y código, máximo una tarjeta por cliente, referencias y fechas de asignación válidas | No aplica | Asignación y liberación atómicas; generar código al registrar; conservar o retirar relaciones según política de baja |
+| Producto y modalidad | FK a gasolinera, referencia única por estación, precio positivo, estado y combinación modalidad/formato/precisión válida | No aplica | Validar escala y cantidad; mantener modalidad inmutable una vez comercializado y exigir proveedor durante toda la vida del producto |
+| Proveedores y acuerdos muchos-a-muchos | PK de asociación, `UNIQUE` por pareja y referencia de proveedor, FK a ambos extremos y restricciones locales | No aplica | Alta de proveedor/producto con acuerdo(s) en una transacción; no retirar el último acuerdo de ningún extremo que se conserve; serializar cambios concurrentes |
+| Campañas e inscripciones | PK propia de inscripción, `UNIQUE (campania_id, cliente_id)`, FKs y rango de fechas de campaña | No aplica | Comprobar `cliente.registrado = TRUE`; gestionar duplicados concurrentes y bajas según política; campañas y clientes pueden no tener inscripciones |
+| Precio histórico de catálogo | PK, FK y restricciones de producto | Sí: registra cambios reales, no altas ni cambios de otros campos; participa en la transacción InnoDB y se revierte con `ROLLBACK` | Java no inserta ni edita el historial; gestionar permisos de lectura para la cuenta ordinaria |
+| Ventas, líneas y precios cobrados | PK independientes, ticket único, FKs, orden única por ticket y restricciones locales | No aplica | Guardar venta y al menos una línea atómicamente; congelar líneas; conservar precio unitario e importe aplicados para que cambios de catálogo no alteren ventas previas |
+| Pagos y estado pagada/pendiente | FKs, medio permitido e importe positivo; no existe estado duplicado persistido | No aplica | Acumular pagos sin superar el total y confirmar «pagada» solo con igualdad exacta, protegiendo cobros concurrentes |
+| Devoluciones | PK, FKs, datos locales válidos y cantidad/importe positivos o no negativos según corresponda | No aplica | Exigir venta pagada; validar modalidad, suma acumulada de cantidades y límite de reintegro; usar el precio original y serializar devoluciones concurrentes |
+| Borrados y cambios de claves relacionados | FKs restrictivas impiden dejar referencias rotas; ninguna cascada borra historia | No aplica | No cambiar IDs; usar bajas/correcciones explícitas y operaciones atómicas para preservar historia, mínimos de relación e integridad entre filas |
+
+Las clases Java representan estos conceptos con constructores, métodos y validación de dominio, sin
+conexiones, SQL ni JDBC. Los scripts de `sql/` implementan las restricciones y el trigger descritos.
+La cobertura efectiva por capa se distingue a continuación.
+
+### Estado efectivo de las reglas
+
+**Implementado y comprobable en el dominio Java:** gasolinera con configuración y al menos un surtidor;
+números visibles de surtidor no repetidos y protección frente a retirar el último; rechazo de ciclos
+de supervisión y de periodos solapados de una misma función; condiciones asociadas al tipo de función;
+cantidades enteras para producto envasado y precisión definida para granel; cálculo con `BigDecimal`
+y `HALF_UP`; estación, estado activo y acuerdo de suministro al crear una línea; registro de venta
+solo con líneas y congelación de sus líneas; cobros positivos sin sobrepasar el total; devoluciones
+solo de ventas pagadas y límites acumulados en la instancia de línea.
+
+Estas reglas Java protegen la construcción/operación de los objetos en memoria; por sí solas no
+protegen inserciones SQL directas, varios procesos JDBC ni carreras entre transacciones. Siguen
+pendientes de integrar y garantizar en la persistencia: atomicidad del alta de estación/configuración
+y surtidor inicial; mínimos de hijos y acuerdos al guardar/eliminar; coherencia de estación entre
+filas; restricciones de ciclos y periodos ante concurrencia; pertenencia del cliente a campañas;
+venta con líneas como una sola operación; acumulación concurrente de pagos y devoluciones; y
+restricciones de inmutabilidad/historial que deban aplicarse también a futuras operaciones Java.
+Los controles que ya tienen `CHECK`, FK, `UNIQUE` o trigger siguen protegidos por MySQL incluso si
+se accede desde otro cliente.
+
+## Correspondencia implementada entre Java y MySQL
+
+El esquema ejecutable tiene 23 tablas; la aplicación de dominio no es un ORM y aún no escribe ni
+lee esas tablas. Los paquetes `dominio`, `aplicacion`, `persistencia` y `consola` separan el núcleo
+de la ampliación de la aplicación anterior. `Main` continúa utilizando las interfaces de persistencia
+de ficheros para la funcionalidad heredada; no existe un `Connection`, DAO o repositorio JDBC para
+las entidades de tienda.
+
+| Decisión Java | Correspondencia MySQL |
+|---|---|
+| `EntidadDominio` y `Long id` nullable antes del alta | `id BIGINT UNSIGNED AUTO_INCREMENT`; el valor lo generará la futura capa JDBC. |
+| `Gasolinera` como objeto agregado con configuración y colección de surtidores | `gasolinera` como padre; `configuracion_facturacion.gasolinera_id` es FK y UQ; `surtidor.gasolinera_id` es FK. La base no puede exigir el mínimo de hijos. |
+| `Empleado` común, `Funcion` de catálogo y periodos `AsignacionFuncion` | `empleado`, `funcion`, `asignacion_funcion` y sus tablas de condiciones; cada asignación guarda sus fechas e historial sin crear subclases por cargo. |
+| Subclases `ProductoEnvasado` y `ProductoAGranel` con método polimórfico | Una fila `producto` guarda modalidad y los atributos aplicables (`formato_envase` o `precision_pesada`). `CHECK` valida la forma; Java valida la unidad/cantidad concreta y el cálculo. |
+| `BigDecimal`, escala monetaria 2 y `HALF_UP` | Columnas `DECIMAL(12,2)` para importes/precios y `DECIMAL(12,6)` para cantidad; no se usa `double` en el nuevo dominio. |
+| `VentaTienda` agrega líneas y pagos; estado calculado, no duplicado | `venta_tienda`, `linea_venta_tienda` y `pago_tienda`; las líneas conservan el precio e importe aplicado. El estado se deriva de sumas. |
+| `Cliente` representa registrado/no registrado con código opcional coherente | `cliente.registrado` y `codigo_cliente` sujetos a un `CHECK`; el cliente opcional de venta usa FK nullable. |
+| Asociaciones explícitas para acuerdos e inscripciones | `acuerdo_suministro` e `inscripcion_campania` tienen PK propia, dos FK y `UNIQUE` por pareja. |
+| Enums de estado y medio | Valores persistidos en `VARCHAR` con `CHECK` de conjunto permitido. |
+| Dominio sin persistencia | Las FK, `UNIQUE`, `CHECK`, InnoDB y el trigger trasladan reglas estructurales al servidor; reglas de varias filas se reservan a servicios/transacciones JDBC. |
+
+Separar el dominio de JDBC permite probar reglas sin servidor y mantener intacta la serialización CSV/JSON existente. Mantener `id` independiente de referencias comerciales preserva la identidad aunque cambie una referencia visible. El historial de precio lo registra MySQL para cubrir cambios de cualquier cliente SQL y para que la entrada de historial participe en el mismo `ROLLBACK` que el cambio.
+
+## Reglas garantizadas, pendientes y evidencia
+
+La [matriz final anterior](#matriz-final-de-garantías-y-controles-pendientes) identifica la cobertura regla por regla. En resumen, las restricciones SQL garantizan integridad referencial, claves únicas, rangos y valores locales; el trigger añade historial de cambios reales de precio. Java comprueba cantidades por modalidad, consistencia de relaciones del dominio, períodos de funciones y reglas de ventas/devoluciones en memoria. Los controles que cruzan varias filas no se consideran garantizados por una FK o un `CHECK`.
+
+| Evidencia | Resultado observado / alcance |
+|---|---|
+| `javac -encoding UTF-8 -d <temp> <todas las fuentes de src>` con JDK 21 | Compilaron las 46 fuentes del proyecto de Gasolinera. |
+| `java -cp <temp> dominio.DemostracionDominio` | Demostró ambas modalidades, `HALF_UP`, importe y estado `PAGADA`; rechazó unidades fraccionarias y precisión de pesada excesiva. |
+| `datosCsv/clientes.csv`, `datosCsv/repostajes.csv`, `datosJson/clientes.json` y `datosJson/repostajes.json` | Los cuatro ficheros están presentes. La compilación/demostración de dominio no los modifica. |
+| `Main` ejecutado con entradas `2`, `5` y `0` desde una copia temporal de `datosCsv/` y `datosJson/` | La consola listó clientes y repostajes cargados; guardó al salir en la copia y los cuatro ficheros originales conservaron su SHA-256. |
+| `sql/04_comprobaciones.sql` | Define consultas de recuentos, huérfanos, pagos, devoluciones, trigger y rollback; son pruebas disponibles, no evidencia de ejecución en servidor. |
+
+No se pudo ejecutar MySQL en esta revisión: el cliente `mysql` no está instalado o no está en `PATH`, y no se confirmó un servidor accesible. Por tanto, las pruebas SQL se consideran pendientes de ejecución real. Al disponer de MySQL, se deben ejecutar en una base aislada siguiendo el [README de SQL](sql/README.md), observar las salidas esperadas y conservar el resultado de la sesión como evidencia.
+
+## Operaciones futuras mediante JDBC
+
+Estas operaciones son especificaciones para una fase posterior, no métodos JDBC existentes. Todas deben usar `PreparedStatement`, `try-with-resources` y transacciones explícitas; ante error se revierte la operación completa.
+
+| Operación | Datos de entrada | Reglas que debe respetar |
+|---|---|---|
+| Registrar venta de tienda con líneas | `gasolineraId`, `empleadoId`, `clienteId` opcional, instante y colección ordenada de `{productoId, cantidad}`. Referencia de ticket asignada por el servicio/configuración. | Exigir al menos una línea; verificar empleado y cada producto en la estación correcta y producto activo/con acuerdo; comprobar unidad entera o precisión de pesada; tomar precio vigente una vez y persistir precio/importe como instantánea; respetar referencia de ticket única. Insertar venta y líneas en una transacción; bloquear/coordinar la numeración para evitar carreras. |
+| Registrar cobro de una venta | `ventaId`, importe, fecha-hora y `medioPago`. | Venta registrada; importe positivo; medio dentro del enum; no exceder total menos pagos previos. Leer/serializar el acumulado bajo transacción para evitar sobrepago concurrente. El estado pagado se obtiene solo cuando el total pagado coincide exactamente con el total de líneas. |
+| Registrar devolución parcial | `lineaVentaId`, cantidad, motivo, fecha-hora, `empleadoId` y `aptaParaVolverAVender`. | La venta debe estar pagada y empleado/línea deben pertenecer a la estación; cantidad positiva y válida para la modalidad; acumulado devuelto no supera cantidad comprada; reintegro calculado con el precio de la línea original y redondeo acordado, sin exceder el saldo reintegrable. Bloquear la línea o usar estrategia equivalente para serializar devoluciones concurrentes; conservar línea y pagos históricos. |
+
+## Alcance del modelo relacional
+
+El esquema y este diccionario describen tablas, claves y relaciones en texto; no se entrega diagrama entidad-relación. El diccionario completo está en [`DICCIONARIO_DATOS.md`](DICCIONARIO_DATOS.md).

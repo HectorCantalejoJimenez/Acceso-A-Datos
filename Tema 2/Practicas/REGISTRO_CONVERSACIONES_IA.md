@@ -205,3 +205,87 @@
   diseño de incidencias y la consulta de líneas.
 - **Correcciones, fallos o decisiones de diseño:** Se publicarán únicamente los documentos de diseño
   y registro; se dejarán fuera cambios ajenos del entorno de trabajo.
+
+## 2026-12-01 - Diseño de las modalidades de producto
+
+- **Lo que se pidió:** Separar el comportamiento de los productos envasados y los vendidos a granel
+  sin repetir las reglas en la preparación de líneas de venta.
+- **Propuesta o generación:** Se propuso una clase base `Producto` con especializaciones
+  `ProductoEnvasado` y `ProductoAGranel`. Ambas heredan el cálculo común de importes, pero cada
+  clase normaliza la cantidad según su modalidad.
+- **Correcciones y decisión adoptada:** Se aceptó la herencia y se mantuvo el criterio de que las
+  unidades deben ser enteras positivas, mientras que el granel exige una cantidad positiva acorde
+  con la precisión de pesada. Se comprobó la implementación en las clases de dominio y en
+  `DemostracionDominio`, que prepara líneas de ambas modalidades y rechaza cantidades inválidas.
+
+## 2026-12-01 - Comprobación del historial automático de precios
+
+- **Lo que se pidió:** Verificar que el historial de precios registre únicamente cambios reales
+  efectuados desde MySQL y que la cancelación de una transacción revierta también el historial.
+- **Propuesta o generación:** Se propuso un trigger `AFTER UPDATE` que compara el precio anterior
+  y el nuevo mediante `<=>` e inserta una fila solo cuando difieren.
+- **Correcciones y decisión adoptada:** Se aceptó que el trigger no actúe en altas ni cambios de
+  descripción y que el control permanezca en MySQL. Se verificó su lógica en
+  `Tema 2/Practicas/sql/02_triggers.sql` y sus pruebas asociadas en `04_comprobaciones.sql`,
+  incluyendo cambio real, mismo precio, actualización de descripción y `ROLLBACK`.
+
+## 2026-12-01 - Comprobación de cantidades e importes en Java
+
+- **Lo que se pidió:** Comprobar el comportamiento polimórfico de cálculo y validación de cantidades
+  para productos envasados y a granel.
+- **Propuesta o generación:** Se reutilizó `Producto.calcularImporte()` para ambas modalidades y se
+  delegó la validación de cantidades en `normalizarCantidad()` de cada especialización.
+- **Correcciones y decisión adoptada:** Se aceptó el redondeo monetario `HALF_UP` y se confirmó que
+  `ProductoEnvasado` rechaza `1.5` y `ProductoAGranel` rechaza una precisión superior a la declarada,
+  mientras que el precio unitario original se conserva en las líneas de venta. La comprobación se
+  realizó con `DemostracionDominio` y las reglas de `ReglasDominio`.
+
+## 2026-12-01 - Preparación de la entrega final
+
+- **Lo que se pidió:** Revisar el repositorio para ordenar la entrega, comprobar compilación y
+  conservación de CSV/JSON, documentar requisitos, configuración sin credenciales, ejecución SQL y
+  Java, reglas de agentes, modelo relacional y diccionario, decisiones Java/MySQL, garantías y
+  pendientes con evidencias, tres futuras operaciones JDBC y una auditoría de IA en ODT.
+- **Propuesta o generación:** Se añadió un README raíz, un README para SQL, un diccionario de datos,
+  reglas canónicas en `AGENTS.md`, la correspondencia y operaciones JDBC en `DISEÑO_MODELO.md`, y se
+  preparó `AUDITORIA_IA.odt`. Se corrigió el directorio relativo de datos de `Main` para que apunte
+  a los CSV/JSON locales del proyecto.
+- **Correcciones, fallos o decisiones de diseño:** La compilación Java 21 y la demostración de dominio
+  se comprobaron correctamente con 46 fuentes. La ejecución real de SQL queda pendiente porque no hay
+  cliente MySQL disponible; se distingue esa limitación de las pruebas preparadas en el script 04.
+  Los ficheros de datos existentes se conservan; la ejecución interactiva se comprobó sobre una copia
+  temporal y los originales mantuvieron su SHA-256.
+
+## 2026-12-01 - Eliminación de AGENT.md y revisión de contextos
+
+- **Lo que se pidió:** Eliminar `AGENT.md` sin afectar a la lógica del proyecto, comprobar que
+  los árboles de carpetas de los archivos `CONTEXT.md` reflejan la estructura actual y verificar
+  que las conversaciones estén registradas.
+- **Propuesta o generación:** Se eliminó el archivo de compatibilidad `AGENT.md`, se actualizó el
+  árbol de `CONTEXT.md` raíz y se confirmó que el árbol de `Tema 2/CONTEXT.md` coincide con las
+  carpetas y documentos presentes. Se conserva `AGENTS.md` como archivo de instrucciones vigente.
+- **Correcciones, fallos o decisiones de diseño:** No se encontraron referencias desde código ni
+  dependencias de ejecución hacia `AGENT.md`. Se aclaró en el contexto raíz que JDBC aún no está
+  implementado para esta ampliación. Se añadió esta interacción; no había sesiones adicionales
+  accesibles en el historial consultable para contrastar otras conversaciones.
+
+## 2026-12-01 - Confirmación del registro de conversaciones
+
+- **Lo que se pidió:** Confirmar si también se habían revisado y actualizado los registros de
+  conversaciones.
+- **Propuesta o generación:** Se confirmó que las interacciones previas visibles ya estaban
+  registradas, que la petición anterior se añadió al final y que no había sesiones adicionales
+  accesibles para contrastar. Esta confirmación también queda registrada aquí.
+- **Correcciones, fallos o decisiones de diseño:** Se precisó que la comprobación se limita al
+  historial accesible y al contenido del archivo de registro.
+
+## 2026-12-01 - Revisión del registro y publicación en GitHub
+
+- **Lo que se pidió:** Confirmar si las conversaciones están registradas y publicar el proyecto
+  en GitHub con el mensaje de commit `Trabajo del tema 2 casi terminado`.
+- **Propuesta o generación:** Se contrastará el registro del repositorio con el historial
+  accesible, se incluirá esta interacción y se preparará un commit con los archivos del proyecto,
+  excluyendo artefactos generados y cachés.
+- **Correcciones, fallos o decisiones de diseño:** No hay sesiones de repositorio adicionales
+  disponibles en el historial consultable; por ello, la comprobación abarca el registro existente
+  y las conversaciones visibles, no conversaciones externas a ese historial.

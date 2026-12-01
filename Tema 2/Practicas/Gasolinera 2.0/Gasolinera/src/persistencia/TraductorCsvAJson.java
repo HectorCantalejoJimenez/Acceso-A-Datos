@@ -1,3 +1,8 @@
+package persistencia;
+
+import compatibilidad.legado.Cliente;
+import compatibilidad.legado.Repostaje;
+
 import java.nio.file.Path;
 import java.util.List;
 
