@@ -289,3 +289,28 @@
 - **Correcciones, fallos o decisiones de diseño:** No hay sesiones de repositorio adicionales
   disponibles en el historial consultable; por ello, la comprobación abarca el registro existente
   y las conversaciones visibles, no conversaciones externas a ese historial.
+
+## 2026-12-01 - Evaluación de preparación de la entrega de Gasolinera
+
+- **Lo que se pidió:** Revisar `DISEÑO_MODELO.md` y el caso práctico para evaluar si el proyecto
+  está preparado para entregar e indicar qué falta por completar.
+- **Propuesta o generación:** Se contrastaron el caso, el diseño, el diccionario, los cuatro scripts
+  SQL, las 46 fuentes Java, la demostración, los datos CSV/JSON y la documentación de entrega. Se
+  comprobó que la estructura principal, los scripts, el modelo Java y la documentación están
+  preparados; las reglas transversales y JDBC quedan claramente especificadas como trabajo futuro.
+- **Correcciones, fallos o decisiones de diseño:** La ejecución real de MySQL no pudo verificarse
+  porque no hay cliente ni servidor confirmado en el entorno. Tampoco pudo repetirse `javac` desde
+  la terminal actual porque `javac` no está en `PATH`, aunque la compilación específica solicitada
+  al IDE terminó sin problemas. La compilación global del workspace encontró un error ajeno en
+  `Ficheros binarios con Java/02_InterpretarBytes/src/Main.java`, que no pertenece a Gasolinera.
+
+## 2026-12-01 - Registro de la conversación y publicación de cambios
+
+- **Lo que se pidió:** Registrar las conversaciones que faltaran en este archivo y publicar los
+  cambios en GitHub con un commit cuyo mensaje sea `cambios leves realizados`.
+- **Propuesta o generación:** Se confirmó que la revisión de preparación de la entrega ya estaba
+  registrada y se añadió esta petición. Para no incluir modificaciones preexistentes ajenas, se
+  publicará únicamente el registro actualizado.
+- **Correcciones, fallos o decisiones de diseño:** Se detectaron otros cambios ya preparados en el
+  índice, incluidos artefactos de otra práctica. Se conservarán sin modificarlos ni incorporarlos
+  en este commit.
